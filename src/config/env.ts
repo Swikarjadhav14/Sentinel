@@ -23,6 +23,9 @@ export const env = {
 
   databaseUrl: required('DATABASE_URL'),
 
+  // Managed Redis (Render, Upstash, etc.) is typically exposed as a single
+  // connection string; local dev via docker-compose uses discrete host/port.
+  redisUrl: process.env.REDIS_URL || null,
   redisHost: process.env.REDIS_HOST || '127.0.0.1',
   redisPort: optionalInt('REDIS_PORT', 6379),
 

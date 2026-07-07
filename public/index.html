@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Sentinel — Uptime Monitoring</title>
+<title>Sentinel — Uptime monitoring that doesn't cry wolf</title>
+<meta name="description" content="Sentinel is a self-hosted, distributed uptime and performance monitor with real SSL checks and flapping-prevention alerting. Open source, no vendor lock-in." />
 <style>
   :root {
     --bg: #060709;
-    --bg-glow: radial-gradient(ellipse 900px 500px at 50% -10%, rgba(124,108,246,0.14), transparent 70%);
+    --bg-glow: radial-gradient(ellipse 1100px 600px at 50% -10%, rgba(124,108,246,0.18), transparent 70%);
     --surface: #0d0f14;
     --surface-2: #12151c;
     --surface-hover: #171b24;
@@ -25,547 +26,496 @@
     --down-dim: rgba(246,101,101,0.14);
     --pending: #fbbf24;
     --pending-dim: rgba(251,191,36,0.13);
-    --radius: 12px;
+    --radius: 14px;
     --radius-sm: 8px;
     --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   }
 
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
 
   body {
     margin: 0;
-    min-height: 100vh;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     background-color: var(--bg);
-    background-image: var(--bg-glow);
-    background-repeat: no-repeat;
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
 
-  .shell { max-width: 1080px; margin: 0 auto; padding: 0 24px 80px; }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
-  /* ---------- Topbar ---------- */
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 22px 0;
-    margin-bottom: 8px;
+  /* ---------- Nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(6,7,9,0.7); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
+  .nav-inner { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
   .brand-mark {
     width: 22px; height: 22px; border-radius: 7px;
     background: linear-gradient(135deg, var(--accent), #4b3fb0);
     box-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset, 0 4px 14px rgba(124,108,246,0.35);
   }
-  .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-  .brand-tag {
-    font-size: 10.5px; color: var(--text-tertiary); font-family: var(--mono);
-    border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; margin-left: 4px;
+  .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; color: var(--text-primary); }
+  .nav-links { display: flex; align-items: center; gap: 28px; }
+  .nav-links a {
+    font-size: 13.5px; font-weight: 500; color: var(--text-secondary); text-decoration: none;
+    transition: color 0.15s ease;
   }
-
-  .topbar-right { display: flex; align-items: center; gap: 14px; }
-
-  .overall-status {
-    display: flex; align-items: center; gap: 7px;
-    font-size: 12.5px; color: var(--text-secondary);
-  }
-  .pulse-dot {
-    width: 7px; height: 7px; border-radius: 50%; position: relative; flex-shrink: 0;
-  }
-  .pulse-dot::after {
-    content: ''; position: absolute; inset: -5px; border-radius: 50%;
-    animation: pulse 2s ease-out infinite;
-  }
-  .pulse-dot.up { background: var(--up); }
-  .pulse-dot.up::after { background: var(--up); }
-  .pulse-dot.down { background: var(--down); }
-  .pulse-dot.down::after { background: var(--down); animation-duration: 1.1s; }
-  .pulse-dot.pending { background: var(--pending); }
-  .pulse-dot.pending::after { background: var(--pending); }
-  @keyframes pulse {
-    0% { opacity: 0.5; transform: scale(0.6); }
-    100% { opacity: 0; transform: scale(1.8); }
-  }
+  .nav-links a:hover { color: var(--text-primary); }
+  .nav-cta { display: flex; align-items: center; gap: 10px; }
 
   .btn {
-    font-size: 13px; font-weight: 600; border-radius: var(--radius-sm);
-    padding: 8px 14px; cursor: pointer; border: 1px solid transparent;
-    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 13.5px; font-weight: 600; border-radius: var(--radius-sm);
+    padding: 9px 16px; cursor: pointer; border: 1px solid transparent;
+    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 7px;
+    text-decoration: none;
   }
   .btn-primary {
     background: var(--accent); color: white;
-    box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset, 0 6px 16px rgba(124,108,246,0.28);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.12) inset, 0 8px 20px rgba(124,108,246,0.3);
   }
-  .btn-primary:hover { background: var(--accent-hover); }
-  .btn-ghost {
-    background: var(--surface); color: var(--text-secondary); border-color: var(--border);
-  }
+  .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-ghost { background: var(--surface); color: var(--text-secondary); border-color: var(--border); }
   .btn-ghost:hover { color: var(--text-primary); border-color: var(--border-hover); background: var(--surface-hover); }
+  .btn-lg { padding: 13px 24px; font-size: 14.5px; }
 
-  /* ---------- Stats ---------- */
-  .stats-row {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px;
+  /* ---------- Hero ---------- */
+  .hero { padding: 96px 0 60px; position: relative; }
+  .hero::before {
+    content: ''; position: absolute; inset: -200px 0 auto 0; height: 700px;
+    background: var(--bg-glow); pointer-events: none; z-index: -1;
   }
-  .stat-tile {
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    border: 1px solid var(--border); background: var(--surface);
+    padding: 5px 12px; border-radius: 999px; margin-bottom: 22px;
+    font-family: var(--mono);
+  }
+  .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--up); }
+
+  .hero-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 56px; align-items: center; }
+  .hero-grid > * { min-width: 0; }
+  .hero h1 {
+    font-size: clamp(30px, 4vw, 50px); line-height: 1.15; letter-spacing: -0.03em; font-weight: 700; margin: 0 0 20px;
+  }
+  .hero h1 .accent-text {
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p.lede { font-size: 17px; line-height: 1.6; color: var(--text-secondary); max-width: 520px; margin: 0 0 30px; }
+  .hero-ctas { display: flex; align-items: center; gap: 12px; margin-bottom: 34px; }
+  .hero-note { font-size: 12.5px; color: var(--text-tertiary); font-family: var(--mono); }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .pill {
+    font-size: 11.5px; font-weight: 600; color: var(--text-secondary);
+    border: 1px solid var(--border); background: var(--surface);
+    padding: 5px 11px; border-radius: 999px;
+  }
+
+  /* ---------- Live preview card (hero visual) ---------- */
+  .live-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px 16px;
+    padding: 18px; box-shadow: 0 30px 80px rgba(0,0,0,0.45);
   }
-  .stat-label {
-    font-size: 11px; color: var(--text-tertiary); text-transform: uppercase;
-    letter-spacing: 0.06em; font-weight: 600; margin-bottom: 6px;
+  .live-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .live-card-title { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--text-tertiary); text-transform: uppercase; }
+  .live-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-tertiary); font-family: var(--mono); }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--up); position: relative; }
+  .live-dot::after {
+    content: ''; position: absolute; inset: -4px; border-radius: 50%; background: var(--up);
+    animation: pulse 2s ease-out infinite;
   }
-  .stat-value { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
-  .stat-value.up { color: var(--up); }
-  .stat-value.down { color: var(--down); }
+  @keyframes pulse { 0% { opacity: 0.55; transform: scale(0.6); } 100% { opacity: 0; transform: scale(2); } }
 
-  /* ---------- Toolbar ---------- */
-  .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-  .filter-tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; }
-  .filter-tabs button {
-    border: none; background: transparent; color: var(--text-tertiary);
-    font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 6px; cursor: pointer;
-    transition: all 0.15s ease;
+  .mini-card {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px; overflow: hidden;
   }
-  .filter-tabs button:hover { color: var(--text-secondary); }
-  .filter-tabs button.active { background: var(--surface-hover); color: var(--text-primary); }
-  .refresh-indicator { font-size: 11.5px; color: var(--text-tertiary); font-family: var(--mono); }
+  .mini-card:last-child { margin-bottom: 0; }
+  .mini-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .mini-card-top > div:first-child { min-width: 0; }
+  .mini-card-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-card-url {
+    font-size: 11px; color: var(--text-tertiary); font-family: var(--mono); margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mini-badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px;
+    border-radius: 999px; text-transform: uppercase;
+  }
+  .mini-badge.UP { background: var(--up-dim); color: var(--up); }
+  .mini-badge.DOWN { background: var(--down-dim); color: var(--down); }
+  .mini-badge.PENDING { background: var(--pending-dim); color: var(--pending); }
+  .mini-metrics { display: flex; gap: 16px; font-size: 11px; color: var(--text-tertiary); }
+  .mini-metrics b { color: var(--text-secondary); font-weight: 600; }
+  .live-card-foot { margin-top: 14px; font-size: 11px; color: var(--text-tertiary); text-align: center; }
 
-  /* ---------- Grid / Cards ---------- */
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  /* ---------- Sections ---------- */
+  section { padding: 80px 0; }
+  .section-head { text-align: center; max-width: 620px; margin: 0 auto 48px; }
+  .section-tag {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 12px; font-family: var(--mono);
+  }
+  .section-head h2 { font-size: 32px; letter-spacing: -0.02em; margin: 0 0 12px; }
+  .section-head p { font-size: 15px; color: var(--text-secondary); line-height: 1.6; margin: 0; }
 
-  .card {
+  .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+
+  /* Features grid */
+  .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .feature-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 16px; transition: border-color 0.15s ease, transform 0.15s ease; position: relative; overflow: hidden;
+    padding: 24px; transition: border-color 0.15s ease, transform 0.15s ease;
   }
-  .card:hover { border-color: var(--border-hover); }
-  .card.is-down { border-color: rgba(246,101,101,0.35); }
+  .feature-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+  .feature-icon {
+    width: 38px; height: 38px; border-radius: 10px; background: var(--accent-dim);
+    display: flex; align-items: center; justify-content: center; margin-bottom: 16px; color: var(--accent);
+  }
+  .feature-card h3 { font-size: 15.5px; margin: 0 0 8px; font-weight: 650; }
+  .feature-card p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; margin: 0; }
 
-  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
-  .card-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .card-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card-url {
-    color: var(--text-tertiary); font-size: 11.5px; font-family: var(--mono);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px;
+  /* How it works */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .step { position: relative; padding: 24px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent-dim); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700;
+    font-family: var(--mono); margin-bottom: 14px;
   }
+  .step h3 { font-size: 14.5px; margin: 0 0 6px; font-weight: 650; }
+  .step p { font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin: 0; }
 
-  .badge {
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 3px 8px;
-    border-radius: 999px; white-space: nowrap; text-transform: uppercase; flex-shrink: 0;
-  }
-  .badge.UP { background: var(--up-dim); color: var(--up); }
-  .badge.DOWN { background: var(--down-dim); color: var(--down); }
-  .badge.PENDING { background: var(--pending-dim); color: var(--pending); }
-  .badge.PAUSED { background: var(--surface-2); color: var(--text-tertiary); }
+  /* Code section */
+  .code-section-grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 48px; align-items: center; }
+  .code-copy h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .code-copy p { font-size: 14.5px; color: var(--text-secondary); line-height: 1.65; margin: 0 0 20px; }
+  .code-copy ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .code-copy li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; color: var(--text-secondary); }
+  .code-copy li svg { flex-shrink: 0; margin-top: 2px; color: var(--up); }
 
-  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; font-size: 12px; }
-  .metric { display: flex; align-items: center; gap: 6px; }
-  .metric svg { flex-shrink: 0; color: var(--text-tertiary); }
-  .metric-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
-  .metric-label { color: var(--text-tertiary); font-size: 10.5px; }
-  .metric-value { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code-window {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,0.4);
+  }
+  .code-window-head {
+    display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--border);
+  }
+  .code-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .code-window pre {
+    margin: 0; padding: 20px; font-family: var(--mono); font-size: 12.5px; line-height: 1.7;
+    color: var(--text-secondary); overflow-x: auto;
+  }
+  .code-window .k { color: #7c6cf6; }
+  .code-window .s { color: #34d399; }
+  .code-window .c { color: var(--text-tertiary); }
+  .code-window .n { color: #fbbf24; }
 
-  .uptime-bar { height: 5px; border-radius: 999px; background: var(--surface-2); margin: 14px 0 14px; overflow: hidden; }
-  .uptime-bar-fill { height: 100%; background: var(--up); border-radius: 999px; transition: width 0.4s ease; }
-  .uptime-bar-fill.warn { background: var(--pending); }
-  .uptime-bar-fill.crit { background: var(--down); }
+  /* CTA banner */
+  .cta-banner {
+    background: linear-gradient(135deg, rgba(124,108,246,0.12), rgba(124,108,246,0.02));
+    border: 1px solid var(--border-hover); border-radius: 20px;
+    padding: 56px 40px; text-align: center;
+  }
+  .cta-banner h2 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 12px; }
+  .cta-banner p { font-size: 15px; color: var(--text-secondary); margin: 0 0 28px; }
+  .cta-actions { display: flex; justify-content: center; gap: 12px; }
 
-  .card-actions { display: flex; gap: 8px; }
-  .card-actions button {
-    flex: 1; font-size: 12px; font-weight: 600; padding: 7px 0; border-radius: var(--radius-sm);
-    border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .card-actions button:hover { color: var(--text-primary); border-color: var(--border-hover); background: var(--surface-hover); }
-  .card-actions button.danger:hover { color: var(--down); border-color: rgba(246,101,101,0.4); }
+  /* Footer */
+  footer { border-top: 1px solid var(--border); padding: 40px 0; }
+  .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  .footer-brand { display: flex; align-items: center; gap: 9px; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a { font-size: 13px; color: var(--text-secondary); text-decoration: none; }
+  .footer-links a:hover { color: var(--text-primary); }
+  .footer-meta { font-size: 12px; color: var(--text-tertiary); font-family: var(--mono); }
 
-  .empty-state {
-    text-align: center; padding: 90px 20px; color: var(--text-tertiary);
-    border: 1px dashed var(--border); border-radius: var(--radius); font-size: 13.5px;
+  @media (max-width: 860px) {
+    .hero-grid, .code-section-grid { grid-template-columns: 1fr; }
+    .features-grid { grid-template-columns: repeat(2, 1fr); }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .hero h1 { font-size: 38px; }
+    .nav-links { display: none; }
   }
-  .empty-state strong { color: var(--text-secondary); display: block; margin-bottom: 6px; font-size: 15px; }
-
-  /* ---------- Modal ---------- */
-  .modal-overlay {
-    position: fixed; inset: 0; background: rgba(4,5,7,0.7); backdrop-filter: blur(4px);
-    display: flex; align-items: center; justify-content: center; z-index: 50;
-    opacity: 0; pointer-events: none; transition: opacity 0.15s ease;
-  }
-  .modal-overlay.open { opacity: 1; pointer-events: auto; }
-  .modal {
-    width: 400px; max-width: calc(100vw - 32px); background: var(--surface-2);
-    border: 1px solid var(--border-hover); border-radius: 14px; padding: 22px;
-    transform: translateY(8px) scale(0.98); transition: transform 0.15s ease;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.5);
-  }
-  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
-  .modal h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
-  .modal p.hint { margin: 0 0 18px; font-size: 12.5px; color: var(--text-tertiary); }
-  .field { margin-bottom: 14px; }
-  .field label {
-    display: block; font-size: 11.5px; font-weight: 600; color: var(--text-secondary);
-    margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em;
-  }
-  .field input {
-    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text-primary);
-    padding: 9px 11px; border-radius: var(--radius-sm); font-size: 13px; transition: border-color 0.15s ease;
-  }
-  .field input:focus { outline: none; border-color: var(--accent); }
-  .field-row { display: flex; gap: 12px; }
-  .field-row .field { flex: 1; }
-  .modal-error {
-    color: var(--down); font-size: 12px; margin-bottom: 12px; display: none;
-    background: var(--down-dim); padding: 8px 10px; border-radius: var(--radius-sm);
-  }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-
-  /* ---------- Toasts ---------- */
-  .toast-container {
-    position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column;
-    gap: 8px; z-index: 100;
-  }
-  .toast {
-    background: var(--surface-2); border: 1px solid var(--border-hover); color: var(--text-primary);
-    padding: 11px 16px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 500;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.4); min-width: 220px;
-    animation: toast-in 0.2s ease;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .toast.error { border-color: rgba(246,101,101,0.4); }
-  .toast.success::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--up); flex-shrink: 0; }
-  .toast.error::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--down); flex-shrink: 0; }
-  @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-
-  @media (max-width: 720px) {
-    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 520px) {
+    .features-grid, .steps { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
 
-<div class="shell">
-  <div class="topbar">
-    <div class="brand">
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="/">
       <div class="brand-mark"></div>
       <div class="brand-name">Sentinel</div>
-      <div class="brand-tag">uptime</div>
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#api">API</a>
+      <a href="https://github.com/Swikarjadhav14/Sentinel" target="_blank" rel="noopener">GitHub</a>
     </div>
-    <div class="topbar-right">
-      <div class="overall-status">
-        <span class="pulse-dot up" id="overall-dot"></span>
-        <span id="overall-text">Checking status&hellip;</span>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="https://github.com/Swikarjadhav14/Sentinel" target="_blank" rel="noopener">Star on GitHub</a>
+      <a class="btn btn-primary" href="/dashboard">Open Dashboard</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>Open source · self-hosted · MIT licensed</div>
+      <h1>Know the moment something breaks — <span class="accent-text">not when a customer tells you.</span></h1>
+      <p class="lede">Sentinel is a distributed uptime and performance monitor that probes your endpoints, watches SSL expiry, and only pages you when it's real — three consecutive failures, not one dropped packet.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary btn-lg" href="/dashboard">Open Live Dashboard</a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/Swikarjadhav14/Sentinel" target="_blank" rel="noopener">View source →</a>
       </div>
-      <button class="btn btn-primary" id="open-add-modal">+ New Monitor</button>
-    </div>
-  </div>
-
-  <div class="stats-row">
-    <div class="stat-tile">
-      <div class="stat-label">Monitors</div>
-      <div class="stat-value" id="stat-total">—</div>
-    </div>
-    <div class="stat-tile">
-      <div class="stat-label">Up</div>
-      <div class="stat-value up" id="stat-up">—</div>
-    </div>
-    <div class="stat-tile">
-      <div class="stat-label">Down</div>
-      <div class="stat-value down" id="stat-down">—</div>
-    </div>
-    <div class="stat-tile">
-      <div class="stat-label">Avg uptime (24h)</div>
-      <div class="stat-value" id="stat-uptime">—</div>
-    </div>
-  </div>
-
-  <div class="toolbar">
-    <div class="filter-tabs" id="filter-tabs">
-      <button data-filter="all" class="active">All</button>
-      <button data-filter="up">Up</button>
-      <button data-filter="down">Down</button>
-      <button data-filter="paused">Paused</button>
-    </div>
-    <div class="refresh-indicator" id="refresh-indicator">loading&hellip;</div>
-  </div>
-
-  <div class="grid" id="grid"></div>
-  <div class="empty-state" id="empty" style="display:none">
-    <strong>No monitors yet</strong>
-    Add your first endpoint to start tracking uptime, latency, and SSL health.
-  </div>
-</div>
-
-<div class="modal-overlay" id="modal-overlay">
-  <div class="modal">
-    <h2>New Monitor</h2>
-    <p class="hint">Sentinel will probe this URL on its own interval and alert you after 3 consecutive failures.</p>
-    <div class="modal-error" id="modal-error"></div>
-    <form id="add-form">
-      <div class="field">
-        <label for="input-url">URL</label>
-        <input type="text" id="input-url" name="url" placeholder="https://api.example.com/health" required autofocus />
+      <div class="pill-row">
+        <span class="pill">Flapping-prevention alerts</span>
+        <span class="pill">Real TLS certificate checks</span>
+        <span class="pill">BullMQ distributed workers</span>
+        <span class="pill">One command to run</span>
       </div>
-      <div class="field-row">
-        <div class="field">
-          <label for="input-name">Name</label>
-          <input type="text" id="input-name" name="name" placeholder="Optional" />
-        </div>
-        <div class="field" style="max-width:120px">
-          <label for="input-interval">Interval (s)</label>
-          <input type="number" id="input-interval" name="interval" min="10" value="60" />
+    </div>
+
+    <div class="live-card">
+      <div class="live-card-head">
+        <div class="live-card-title">Live from this deployment</div>
+        <div class="live-badge"><span class="live-dot"></span><span id="live-updated">connecting&hellip;</span></div>
+      </div>
+      <div id="live-monitors">
+        <div class="mini-card">
+          <div class="mini-card-top">
+            <div>
+              <div class="mini-card-name">api.example.com</div>
+              <div class="mini-card-url">https://api.example.com/health</div>
+            </div>
+            <span class="mini-badge UP">UP</span>
+          </div>
+          <div class="mini-metrics"><span>Uptime <b>99.9%</b></span><span>Latency <b>142ms</b></span><span>SSL <b>62d</b></span></div>
         </div>
       </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" id="cancel-add-modal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Create Monitor</button>
-      </div>
-    </form>
+      <div class="live-card-foot">Real data from this server's own <code>/api/monitors</code> endpoint</div>
+    </div>
   </div>
-</div>
+</header>
 
-<div class="toast-container" id="toast-container"></div>
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="section-tag">Features</div>
+      <h2>Everything a real monitor needs. Nothing it doesn't.</h2>
+      <p>Built to be self-hosted on your own infrastructure — no per-monitor pricing, no data leaving your network.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+        <h3>Real HTTP probing</h3>
+        <p>Every check is a genuine request with wall-clock latency measurement — not a ping, not a simulation.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h3>SSL certificate monitoring</h3>
+        <p>Opens a raw TLS socket to read the peer certificate's expiry and surfaces days remaining on every check.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 13l3-3 3 3 5-6"/></svg></div>
+        <h3>Flapping prevention</h3>
+        <p>A Redis-backed consecutive-failure counter means a monitor only flips to DOWN — and alerts fire — after 3 failed checks in a row.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Distributed by design</h3>
+        <p>API, scheduler, and worker run as independent processes coordinated through BullMQ — scale probing horizontally.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+        <h3>Instant alerting</h3>
+        <p>DOWN and RECOVERY transitions post to any Slack-compatible incoming webhook — wire it into whatever you already use.</p>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m0 8v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M16 3h3a2 2 0 0 1 2 2v3"/></svg></div>
+        <h3>Open REST API</h3>
+        <p>Full CRUD on monitors plus a metrics endpoint for 24h uptime and latency — build your own client on top.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how-it-works">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="section-tag">How it works</div>
+      <h2>From URL to alert in four steps</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">01</div>
+        <h3>Add a URL</h3>
+        <p>Point Sentinel at any HTTP(S) endpoint and set its own check interval.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">02</div>
+        <h3>It probes on schedule</h3>
+        <p>A scheduler queues a job per monitor via BullMQ; a worker executes the check and records latency, status, and SSL expiry.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">03</div>
+        <h3>Three strikes, then alert</h3>
+        <p>One bad check is noise. Three in a row flips the monitor to DOWN and fires your webhook.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">04</div>
+        <h3>Watch it live</h3>
+        <p>The dashboard polls every 5 seconds — uptime %, latency, and certificate health, always current.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="api">
+  <div class="wrap code-section-grid">
+    <div class="code-copy reveal">
+      <div class="section-tag">API</div>
+      <h2>A REST API you'll actually enjoy calling</h2>
+      <p>Create a monitor with one request. Every other endpoint follows the same shape — no SDK, no auth dance, just JSON.</p>
+      <ul>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Full CRUD on <code>/api/monitors</code></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> 24h uptime % and latency via <code>/metrics</code></li>
+        <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Validated with Zod, documented in the README</li>
+      </ul>
+    </div>
+    <div class="code-window reveal">
+      <div class="code-window-head">
+        <span class="code-dot" style="background:#f66565"></span>
+        <span class="code-dot" style="background:#fbbf24"></span>
+        <span class="code-dot" style="background:#34d399"></span>
+      </div>
+      <pre><span class="c"># create a monitor</span>
+curl -X POST /api/monitors \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{
+    "url": "https://api.example.com/health",
+    "name": "Payments API",
+    "checkIntervalSeconds": 30
+  }'</span>
+
+<span class="c"># response</span>
+{
+  <span class="n">"id"</span>: <span class="s">"a1ee9bd5-..."</span>,
+  <span class="n">"status"</span>: <span class="s">"PENDING"</span>,
+  <span class="n">"checkIntervalSeconds"</span>: <span class="k">30</span>,
+  <span class="n">"active"</span>: <span class="k">true</span>
+}</pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cta-banner reveal">
+      <h2>Stop guessing about uptime.</h2>
+      <p>Clone it, run one command, and you have a live monitor in under two minutes.</p>
+      <div class="cta-actions">
+        <a class="btn btn-primary btn-lg" href="/dashboard">Open Live Dashboard</a>
+        <a class="btn btn-ghost btn-lg" href="https://github.com/Swikarjadhav14/Sentinel" target="_blank" rel="noopener">Read the docs</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <div class="brand-mark"></div>
+      <span class="brand-name">Sentinel</span>
+    </div>
+    <div class="footer-links">
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="https://github.com/Swikarjadhav14/Sentinel" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <div class="footer-meta">Node.js · Express · BullMQ · PostgreSQL</div>
+  </div>
+</footer>
 
 <script>
-  const REFRESH_MS = 5000;
-  const ICONS = {
-    uptime: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>',
-    latency: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg>',
-    ssl: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
-    clock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
-  };
+  // Scroll-reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => { if (entry.isIntersecting) entry.target.classList.add('in'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 
-  let currentFilter = 'all';
-  let lastData = [];
-
-  async function fetchJson(url, options) {
-    const res = await fetch(url, options);
-    const body = await res.json().catch(() => null);
-    if (!res.ok) throw new Error((body && body.error) || res.statusText);
-    return body;
-  }
-
-  function timeAgo(iso) {
-    if (!iso) return 'never';
-    const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-    if (seconds < 5) return 'just now';
-    if (seconds < 60) return `${seconds}s ago`;
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    return `${Math.floor(seconds / 3600)}h ago`;
-  }
-
-  function uptimeBarClass(pct) {
-    if (pct === null || pct === undefined) return '';
-    if (pct >= 99) return '';
-    if (pct >= 95) return 'warn';
-    return 'crit';
-  }
-
-  function showToast(message, type = 'success') {
-    const container = document.getElementById('toast-container');
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.textContent = message;
-    container.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transition = 'opacity 0.2s ease';
-      setTimeout(() => toast.remove(), 200);
-    }, 3000);
-  }
-
-  function displayStatus(monitor) {
-    if (!monitor.active) return 'PAUSED';
-    return monitor.status;
-  }
-
-  function renderCard(monitor, metrics) {
-    const m = metrics || {};
-    const last24h = m.last24h || {};
-    const uptimePct = last24h.uptimePercentage;
-    const latency = last24h.averageLatencyMs;
-    const ssl = m.latestPing ? m.latestPing.sslDaysRemaining : null;
-    const status = displayStatus(monitor);
-
-    const div = document.createElement('div');
-    div.className = `card${status === 'DOWN' ? ' is-down' : ''}`;
-    div.innerHTML = `
-      <div class="card-top">
-        <div style="min-width:0">
-          <div class="card-title-row">
-            <div class="card-title">${monitor.name || monitor.url}</div>
-          </div>
-          <div class="card-url">${monitor.url}</div>
-        </div>
-        <span class="badge ${status}">${status}</span>
-      </div>
-      <div class="metrics">
-        <div class="metric">${ICONS.uptime}<div class="metric-text"><span class="metric-label">Uptime 24h</span><span class="metric-value">${uptimePct !== null && uptimePct !== undefined ? uptimePct + '%' : '—'}</span></div></div>
-        <div class="metric">${ICONS.latency}<div class="metric-text"><span class="metric-label">Latency</span><span class="metric-value">${latency !== null && latency !== undefined ? latency + ' ms' : '—'}</span></div></div>
-        <div class="metric">${ICONS.ssl}<div class="metric-text"><span class="metric-label">SSL expiry</span><span class="metric-value">${ssl !== null && ssl !== undefined ? ssl + 'd' : '—'}</span></div></div>
-        <div class="metric">${ICONS.clock}<div class="metric-text"><span class="metric-label">Last check</span><span class="metric-value">${timeAgo(monitor.lastChecked)}</span></div></div>
-      </div>
-      <div class="uptime-bar"><div class="uptime-bar-fill ${uptimeBarClass(uptimePct)}" style="width:${uptimePct ?? 0}%"></div></div>
-      <div class="card-actions">
-        <button data-action="toggle">${monitor.active ? 'Pause' : 'Resume'}</button>
-        <button data-action="delete" class="danger">Delete</button>
-      </div>
-    `;
-
-    div.querySelector('[data-action="toggle"]').addEventListener('click', async () => {
-      try {
-        await fetchJson(`/api/monitors/${monitor.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ active: !monitor.active }),
-        });
-        showToast(monitor.active ? 'Monitor paused' : 'Monitor resumed');
-        loadMonitors();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-
-    div.querySelector('[data-action="delete"]').addEventListener('click', async () => {
-      if (!confirm(`Delete monitor for ${monitor.url}?`)) return;
-      try {
-        await fetchJson(`/api/monitors/${monitor.id}`, { method: 'DELETE' });
-        showToast('Monitor deleted');
-        loadMonitors();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
-
-    return div;
-  }
-
-  function matchesFilter(monitor) {
-    const status = displayStatus(monitor);
-    if (currentFilter === 'all') return true;
-    if (currentFilter === 'paused') return status === 'PAUSED';
-    return status === currentFilter.toUpperCase();
-  }
-
-  function renderStats(list) {
-    const active = list.filter(({ monitor }) => monitor.active);
-    const up = active.filter(({ monitor }) => monitor.status === 'UP').length;
-    const down = active.filter(({ monitor }) => monitor.status === 'DOWN').length;
-
-    const uptimeValues = list
-      .map(({ metrics }) => metrics && metrics.last24h && metrics.last24h.uptimePercentage)
-      .filter((v) => v !== null && v !== undefined);
-    const avgUptime = uptimeValues.length
-      ? (uptimeValues.reduce((a, b) => a + b, 0) / uptimeValues.length).toFixed(1)
-      : null;
-
-    document.getElementById('stat-total').textContent = list.length;
-    document.getElementById('stat-up').textContent = up;
-    document.getElementById('stat-down').textContent = down;
-    document.getElementById('stat-uptime').textContent = avgUptime !== null ? `${avgUptime}%` : '—';
-
-    const dot = document.getElementById('overall-dot');
-    const text = document.getElementById('overall-text');
-    if (down > 0) {
-      dot.className = 'pulse-dot down';
-      text.textContent = `${down} monitor${down === 1 ? '' : 's'} down`;
-    } else if (active.some(({ monitor }) => monitor.status === 'PENDING')) {
-      dot.className = 'pulse-dot pending';
-      text.textContent = 'Initializing monitors';
-    } else {
-      dot.className = 'pulse-dot up';
-      text.textContent = 'All systems operational';
-    }
-  }
-
-  function render() {
-    const grid = document.getElementById('grid');
-    const empty = document.getElementById('empty');
-
-    renderStats(lastData);
-
-    const filtered = lastData.filter(({ monitor }) => matchesFilter(monitor));
-    empty.style.display = lastData.length === 0 ? 'block' : 'none';
-    grid.style.display = lastData.length === 0 ? 'none' : 'grid';
-
-    grid.innerHTML = '';
-    for (const { monitor, metrics } of filtered) {
-      grid.appendChild(renderCard(monitor, metrics));
-    }
-  }
-
-  async function loadMonitors() {
+  // Live preview card - pulls real data from this deployment's own API.
+  // Falls back silently to the static placeholder card if nothing is monitored yet.
+  async function loadLivePreview() {
     try {
-      const monitors = await fetchJson('/api/monitors');
-      lastData = await Promise.all(
-        monitors.map(async (monitor) => {
+      const res = await fetch('/api/monitors');
+      if (!res.ok) throw new Error('unreachable');
+      const monitors = await res.json();
+      const updated = document.getElementById('live-updated');
+      const container = document.getElementById('live-monitors');
+
+      if (monitors.length === 0) {
+        updated.textContent = 'no monitors yet';
+        return;
+      }
+
+      const sample = monitors.slice(0, 3);
+      const withMetrics = await Promise.all(
+        sample.map(async (m) => {
           try {
-            const metrics = await fetchJson(`/api/monitors/${monitor.id}/metrics`);
-            return { monitor, metrics };
+            const metricsRes = await fetch(`/api/monitors/${m.id}/metrics`);
+            const metrics = metricsRes.ok ? await metricsRes.json() : null;
+            return { m, metrics };
           } catch {
-            return { monitor, metrics: null };
+            return { m, metrics: null };
           }
         })
       );
-      render();
-      document.getElementById('refresh-indicator').textContent = `updated ${new Date().toLocaleTimeString()}`;
-    } catch (err) {
-      document.getElementById('refresh-indicator').textContent = `error: ${err.message}`;
+
+      container.innerHTML = withMetrics.map(({ m, metrics }) => {
+        const last24h = (metrics && metrics.last24h) || {};
+        const uptime = last24h.uptimePercentage;
+        const latency = last24h.averageLatencyMs;
+        const ssl = metrics && metrics.latestPing ? metrics.latestPing.sslDaysRemaining : null;
+        return `
+          <div class="mini-card">
+            <div class="mini-card-top">
+              <div>
+                <div class="mini-card-name">${m.name || new URL(m.url).hostname}</div>
+                <div class="mini-card-url">${m.url}</div>
+              </div>
+              <span class="mini-badge ${m.status}">${m.status}</span>
+            </div>
+            <div class="mini-metrics">
+              <span>Uptime <b>${uptime !== null && uptime !== undefined ? uptime + '%' : '—'}</b></span>
+              <span>Latency <b>${latency !== null && latency !== undefined ? latency + 'ms' : '—'}</b></span>
+              <span>SSL <b>${ssl !== null && ssl !== undefined ? ssl + 'd' : '—'}</b></span>
+            </div>
+          </div>`;
+      }).join('');
+
+      updated.textContent = `updated ${new Date().toLocaleTimeString()}`;
+    } catch {
+      document.getElementById('live-updated').textContent = 'demo data';
     }
   }
 
-  document.getElementById('filter-tabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-filter]');
-    if (!btn) return;
-    currentFilter = btn.dataset.filter;
-    document.querySelectorAll('#filter-tabs button').forEach((b) => b.classList.toggle('active', b === btn));
-    render();
-  });
-
-  const overlay = document.getElementById('modal-overlay');
-  function openModal() {
-    overlay.classList.add('open');
-    document.getElementById('modal-error').style.display = 'none';
-    document.getElementById('input-url').focus();
-  }
-  function closeModal() {
-    overlay.classList.remove('open');
-    document.getElementById('add-form').reset();
-    document.getElementById('input-interval').value = 60;
-  }
-
-  document.getElementById('open-add-modal').addEventListener('click', openModal);
-  document.getElementById('cancel-add-modal').addEventListener('click', closeModal);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal(); });
-
-  document.getElementById('add-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const errorEl = document.getElementById('modal-error');
-    errorEl.style.display = 'none';
-
-    const url = form.url.value.trim();
-    const name = form.name.value.trim();
-    const interval = Number.parseInt(form.interval.value, 10) || 60;
-
-    try {
-      await fetchJson('/api/monitors', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, name: name || undefined, checkIntervalSeconds: interval }),
-      });
-      closeModal();
-      showToast('Monitor created');
-      loadMonitors();
-    } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.style.display = 'block';
-    }
-  });
-
-  loadMonitors();
-  setInterval(loadMonitors, REFRESH_MS);
+  loadLivePreview();
+  setInterval(loadLivePreview, 8000);
 </script>
 
 </body>

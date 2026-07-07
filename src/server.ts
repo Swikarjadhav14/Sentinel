@@ -21,9 +21,11 @@ app.get('/health', async (_req, res) => {
 
 app.use('/api/monitors', monitorRoutes);
 
-// Static dashboard - lives one level up from both src/ (ts-node-dev) and dist/ (compiled),
+// Static site - lives one level up from both src/ (ts-node-dev) and dist/ (compiled),
 // so this path resolves correctly in dev and in production.
-app.use(express.static(path.join(__dirname, '../public')));
+const publicDir = path.join(__dirname, '../public');
+app.get('/dashboard', (_req, res) => res.sendFile(path.join(publicDir, 'dashboard.html')));
+app.use(express.static(publicDir));
 
 // 404 handler
 app.use((req: Request, res: Response) => {
