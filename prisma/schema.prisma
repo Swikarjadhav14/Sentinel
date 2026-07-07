@@ -1,0 +1,64 @@
+// Prisma schema for the Uptime Monitor
+// Run `npm run prisma:migrate` after editing this file.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MonitorStatus {
+  PENDING // created, not checked yet
+  UP
+  DOWN
+}
+
+model Monitor {
+  id                   String        @id @default(uuid())
+  name                 String?
+  url                  String
+  status               MonitorStatus @default(PENDING)
+  checkIntervalSeconds Int           @default(60)
+  active               Boolean       @default(true)
+
+  // Debounced/global failure counter used by the flapping-prevention logic.
+  // Mirrors the Redis consecutive-failure counter so it survives a Redis flush/restart.
+  failureCount Int @default(0)
+
+  lastChecked DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  logs UptimeLog[]
+
+  // Fast lookup for the scheduler's "who is due for a check" query.
+  @@index([active, lastChecked])
+}
+
+// High-frequency, append-only time-series table.
+// Design notes (see prisma/migrations/manual/001_timeseries_optimizations.sql):
+//   - BigInt identity PK instead of UUID: monotonically increasing, 8 bytes vs 16,
+//     avoids random-order B-tree page splits on every insert.
+//   - Composite (monitorId, timestamp DESC) B-tree covers the "latest logs for a monitor"
+//     and "logs in a time window for a monitor" queries used by the metrics endpoint.
+//   - A supplementary BRIN index on `timestamp` is added via raw SQL for cheap
+//     range scans across the whole table (e.g. retention jobs), since BRIN indexes
+//     are tiny and ideal for naturally time-ordered inserts.
+//   - Consider monthly range partitioning (also in the manual SQL file) once the
+//     table grows past tens of millions of rows, so old partitions can be dropped
+//     instantly for retention instead of running slow DELETEs.
+model UptimeLog {
+  id               BigInt        @id @default(autoincrement())
+  monitorId        String
+  monitor          Monitor       @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  status           MonitorStatus
+  latencyMs        Int?
+  sslDaysRemaining Int?
+  errorMessage     String?
+  timestamp        DateTime      @default(now())
+
+  @@index([monitorId, timestamp(sort: Desc)])
+}
